@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy import Column, MetaData, Table, Text, Uuid, insert, select, update
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 categories = Table(
@@ -35,14 +36,26 @@ class CategoryRepository:
             )
         )
 
-    async def get(self, category_id: UUID) -> Category | None:
+    async def get(
+        self, category_id: UUID, *, for_update: bool = False
+    ) -> Category | None:
+        query = select(categories).where(categories.c.id == category_id)
+        if for_update:
+            query = query.with_for_update()
+        result = await self._connection.execute(query)
+        row = result.mappings().one_or_none()
+        return self._from_row(row) if row is not None else None
+
+    async def list(self, *, limit: int, after: UUID | None = None) -> list[Category]:
+        if limit < 1:
+            raise ValueError("Category page size must be positive")
+        query = select(categories)
+        if after is not None:
+            query = query.where(categories.c.id > after)
         result = await self._connection.execute(
-            select(
-                categories.c.id, categories.c.display_name, categories.c.description
-            ).where(categories.c.id == category_id)
+            query.order_by(categories.c.id).limit(limit)
         )
-        row = result.one_or_none()
-        return Category(row[0], row[1], row[2]) if row is not None else None
+        return [self._from_row(row) for row in result.mappings()]
 
     async def update(self, category: Category) -> bool:
         result = await self._connection.execute(
@@ -55,3 +68,7 @@ class CategoryRepository:
             .returning(categories.c.id)
         )
         return result.scalar_one_or_none() is not None
+
+    @staticmethod
+    def _from_row(row: RowMapping) -> Category:
+        return Category(row["id"], row["display_name"], row["description"])

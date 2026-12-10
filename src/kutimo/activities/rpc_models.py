@@ -11,6 +11,7 @@ from kutimo.activities.templates import (
     ActivityTemplateVersion,
     TemplateStatus,
 )
+from kutimo.rpc.resource_names import resource_id
 from kutimo.rpc.v1 import activity_pb2 as pb
 
 _field_types = {
@@ -25,13 +26,6 @@ _template_states = {
     TemplateStatus.ARCHIVED: pb.TEMPLATE_STATE_ARCHIVED,
 }
 _domain_field_types = {wire: domain for domain, wire in _field_types.items()}
-
-
-def resource_id(name: str, collection: str) -> UUID:
-    prefix, _, identifier = name.partition("/")
-    if prefix != collection:
-        raise ValueError(f"Use a resource name in the form {collection}/<UUID>.")
-    return UUID(identifier)
 
 
 def template_version_id(name: str) -> tuple[UUID, int]:

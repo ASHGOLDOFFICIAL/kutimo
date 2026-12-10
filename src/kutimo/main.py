@@ -14,12 +14,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from kutimo.activities.rpc_admin import ActivityTemplateAdministration
-from kutimo.activities.rpc_context import ActivityRpcContext
 from kutimo.activities.rpc_service import ActivityService
 from kutimo.auth.access_tokens import AccessTokenSettings, AccessTokenVerifier
+from kutimo.catalogue.rpc_service import CategoryService
 from kutimo.database import DatabaseSettings
 from kutimo.integrations.rajtigo import Rajtigo, RajtigoSettings
-from kutimo.rpc.v1 import activity_pb2, activity_pb2_grpc
+from kutimo.rpc.context import RpcContext
+from kutimo.rpc.v1 import (
+    activity_pb2,
+    activity_pb2_grpc,
+    category_pb2,
+    category_pb2_grpc,
+)
 
 
 class GrpcSettings(BaseSettings):
@@ -41,31 +47,37 @@ async def serve(
     *,
     rajtigo: Rajtigo | None = None,
     activity_templates_permission: str | None = None,
+    categories_permission: str | None = None,
 ) -> AsyncGenerator[int]:
     server = grpc.aio.server()
-    request_context = ActivityRpcContext(
-        engine, verifier, rajtigo, activity_templates_permission
-    )
+    request_context = RpcContext(engine, verifier, rajtigo)
     activity_pb2_grpc.add_ActivityServiceServicer_to_server(
         ActivityService(request_context), server
     )
     activity_pb2_grpc.add_ActivityTemplateAdminServiceServicer_to_server(
-        ActivityTemplateAdministration(request_context), server
+        ActivityTemplateAdministration(request_context, activity_templates_permission),
+        server,
+    )
+    category_pb2_grpc.add_CategoryServiceServicer_to_server(
+        CategoryService(request_context, categories_permission), server
     )
     health_service = health.aio.HealthServicer()
     health_pb2_grpc.add_HealthServicer_to_server(health_service, server)
-    service_name = activity_pb2.DESCRIPTOR.services_by_name["ActivityService"].full_name
-    admin_name = activity_pb2.DESCRIPTOR.services_by_name[
-        "ActivityTemplateAdminService"
-    ].full_name
+    service_names = tuple(
+        service.full_name
+        for descriptor in (activity_pb2.DESCRIPTOR, category_pb2.DESCRIPTOR)
+        for service in descriptor.services_by_name.values()
+    )
     reflection.enable_server_reflection(
-        (service_name, admin_name, health.SERVICE_NAME, reflection.SERVICE_NAME), server
+        (*service_names, health.SERVICE_NAME, reflection.SERVICE_NAME), server
     )
     port = server.add_insecure_port(address)
     await server.start()
     try:
-        await health_service.set(service_name, health_pb2.HealthCheckResponse.SERVING)
-        await health_service.set(admin_name, health_pb2.HealthCheckResponse.SERVING)
+        for service_name in service_names:
+            await health_service.set(
+                service_name, health_pb2.HealthCheckResponse.SERVING
+            )
         yield port
     finally:
         await health_service.enter_graceful_shutdown()
@@ -93,7 +105,8 @@ async def main() -> None:
     try:
         async with AsyncExitStack() as resources:
             rajtigo = None
-            permission = None
+            activity_templates_permission = None
+            categories_permission = None
             try:
                 authorization = RajtigoSettings.from_environment()
             except ValidationError:
@@ -103,14 +116,18 @@ async def main() -> None:
                     AsyncClient(base_url=str(authorization.base_url), timeout=5.0)
                 )
                 rajtigo = Rajtigo(client)
-                permission = authorization.activity_templates_permission
+                activity_templates_permission = (
+                    authorization.activity_templates_permission
+                )
+                categories_permission = authorization.categories_permission
             await resources.enter_async_context(
                 serve(
                     f"{settings.host}:{settings.port}",
                     engine,
                     verifier,
                     rajtigo=rajtigo,
-                    activity_templates_permission=permission,
+                    activity_templates_permission=activity_templates_permission,
+                    categories_permission=categories_permission,
                 )
             )
             await shutdown.wait()

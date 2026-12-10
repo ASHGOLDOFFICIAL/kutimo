@@ -4,11 +4,9 @@ from grpc import StatusCode
 from grpc.aio import ServicerContext
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from kutimo.activities.rpc_context import ActivityRpcContext
 from kutimo.activities.rpc_models import (
     read_template_details,
     read_template_fields,
-    resource_id,
     template_display_name,
     template_message,
     template_version_id,
@@ -20,21 +18,28 @@ from kutimo.activities.templates import (
     TemplateStatus,
 )
 from kutimo.catalogue.categories import CategoryRepository
+from kutimo.rpc.context import PermissionCheck, RpcContext
 from kutimo.rpc.errors import RpcFailure
+from kutimo.rpc.resource_names import resource_id
 from kutimo.rpc.v1 import activity_pb2 as pb
 from kutimo.rpc.v1.activity_pb2_grpc import ActivityTemplateAdminServiceServicer
 
 
 class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
-    def __init__(self, request_context: ActivityRpcContext) -> None:
+    def __init__(self, request_context: RpcContext, permission: str | None) -> None:
         self._context = request_context
+        self._permission = PermissionCheck(
+            permission,
+            "ACTIVITY_TEMPLATE_PERMISSION_DENIED",
+            "The caller cannot manage activity templates.",
+        )
 
     async def CreateActivityTemplate(
         self,
         request: pb.CreateActivityTemplateRequest,
         context: ServicerContext[pb.CreateActivityTemplateRequest, pb.ActivityTemplate],
     ) -> pb.ActivityTemplate:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):
@@ -50,7 +55,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             pb.CreateActivityTemplateVersionRequest, pb.ActivityTemplateVersion
         ],
     ) -> pb.ActivityTemplateVersion:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):
@@ -76,7 +81,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             pb.GetActivityTemplateVersionRequest, pb.ActivityTemplateVersion
         ],
     ) -> pb.ActivityTemplateVersion:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):
@@ -95,7 +100,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             pb.UpdateActivityTemplateVersionRequest, pb.ActivityTemplateVersion
         ],
     ) -> pb.ActivityTemplateVersion:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):
@@ -154,7 +159,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             pb.PublishActivityTemplateVersionRequest, pb.ActivityTemplateVersion
         ],
     ) -> pb.ActivityTemplateVersion:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):
@@ -167,7 +172,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             pb.ArchiveActivityTemplateVersionRequest, pb.ActivityTemplateVersion
         ],
     ) -> pb.ActivityTemplateVersion:
-        async with self._context.request(context, administrative=True) as (
+        async with self._context.request(context, permission=self._permission) as (
             connection,
             _,
         ):

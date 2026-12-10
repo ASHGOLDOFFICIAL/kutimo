@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from uuid import UUID
 
 from grpc import StatusCode
@@ -8,9 +9,6 @@ from pydantic import ValidationError
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from kutimo.activities.filters import InvalidActivityTemplateFilter
-from kutimo.activities.pagination import InvalidPageToken
-from kutimo.activities.records import ActivityTemplateUnavailable
 from kutimo.auth.access_tokens import (
     AccessTokenVerifier,
     AuthenticatedUser,
@@ -22,37 +20,43 @@ from kutimo.integrations.rajtigo import (
     Rajtigo,
 )
 from kutimo.rpc.errors import RpcFailure, abort
+from kutimo.rpc.pagination import InvalidPageToken
 
 
-class ActivityRpcContext:
+@dataclass(frozen=True, slots=True)
+class PermissionCheck:
+    identifier: str | None
+    denial_reason: str
+    denial_message: str
+
+
+class RpcContext:
     def __init__(
         self,
         engine: AsyncEngine | None,
         verifier: AccessTokenVerifier | None,
         rajtigo: Rajtigo | None = None,
-        activity_templates_permission: str | None = None,
     ) -> None:
         self._engine = engine
         self._verifier = verifier
         self._rajtigo = rajtigo
-        self._activity_templates_permission = activity_templates_permission
 
     @asynccontextmanager
     async def request[Request, Response](
         self,
         context: ServicerContext[Request, Response],
         *,
-        administrative: bool = False,
+        permission: PermissionCheck | None = None,
     ) -> AsyncGenerator[tuple[AsyncConnection, UUID]]:
         try:
             caller = self._authenticate(context)
-            if administrative:
-                await self._authorize_admin(caller)
+            if permission is not None:
+                await self._authorize(caller, permission)
             if self._engine is None:
                 raise RpcFailure(
                     StatusCode.UNAVAILABLE,
                     "DATABASE_UNAVAILABLE",
-                    "Activity storage is unavailable.",
+                    "Database storage is unavailable.",
                 )
             async with self._engine.begin() as connection:
                 yield connection, caller.user_id
@@ -67,37 +71,28 @@ class ActivityRpcContext:
                     "Supply a valid bearer access token.",
                 ),
             )
-        except ActivityTemplateUnavailable:
-            await abort(
-                context,
-                RpcFailure(
-                    StatusCode.NOT_FOUND,
-                    "ACTIVITY_TEMPLATE_VERSION_NOT_FOUND",
-                    "Published activity template version not found.",
-                ),
-            )
-        except InvalidActivityTemplateFilter as error:
-            await abort(context, _invalid_argument("INVALID_FILTER", error))
         except InvalidPageToken as error:
-            await abort(context, _invalid_argument("INVALID_PAGE_TOKEN", error))
+            await abort(context, invalid_argument("INVALID_PAGE_TOKEN", error))
         except OperationalError:
             await abort(
                 context,
                 RpcFailure(
                     StatusCode.UNAVAILABLE,
                     "DATABASE_UNAVAILABLE",
-                    "Activity storage is unavailable.",
+                    "Database storage is unavailable.",
                 ),
             )
         except ValidationError:
             await abort(context, _internal_error())
         except (ValueError, OverflowError) as error:
-            await abort(context, _invalid_argument("INVALID_REQUEST", error))
+            await abort(context, invalid_argument("INVALID_REQUEST", error))
         except Exception:
             await abort(context, _internal_error())
 
-    async def _authorize_admin(self, caller: AuthenticatedUser) -> None:
-        if self._rajtigo is None or not self._activity_templates_permission:
+    async def _authorize(
+        self, caller: AuthenticatedUser, permission: PermissionCheck
+    ) -> None:
+        if self._rajtigo is None or not permission.identifier:
             raise RpcFailure(
                 StatusCode.UNAVAILABLE,
                 "PERMISSION_SERVICE_UNAVAILABLE",
@@ -106,7 +101,7 @@ class ActivityRpcContext:
         try:
             granted = await self._rajtigo.check_permission(
                 user=str(caller.user_id),
-                permission=self._activity_templates_permission,
+                permission=permission.identifier,
                 access_token=caller.access_token,
             )
         except PermissionServiceUnavailable:
@@ -124,8 +119,8 @@ class ActivityRpcContext:
         if not granted:
             raise RpcFailure(
                 StatusCode.PERMISSION_DENIED,
-                "ACTIVITY_TEMPLATE_PERMISSION_DENIED",
-                "The caller cannot manage activity templates.",
+                permission.denial_reason,
+                permission.denial_message,
             )
 
     def _authenticate[Request, Response](
@@ -160,7 +155,7 @@ def _internal_error() -> RpcFailure:
     )
 
 
-def _invalid_argument(reason: str, error: ValueError | OverflowError) -> RpcFailure:
+def invalid_argument(reason: str, error: ValueError | OverflowError) -> RpcFailure:
     return RpcFailure(
         StatusCode.INVALID_ARGUMENT,
         reason,

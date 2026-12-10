@@ -179,3 +179,69 @@ async def test_only_owner_can_edit_against_original_version_and_mark_activity_de
             assert deleted_at is not None
     finally:
         await engine.dispose()
+
+
+@pytest.mark.integration
+async def test_evaluation_window_limits_candidates_by_owner_template_and_occurrence(
+    migrated_postgres: URL,
+) -> None:
+    # Given
+    engine = create_async_engine(migrated_postgres)
+    category = Category(uuid4(), "Reading", "Reading activities")
+    details = ActivityTemplateDetails(
+        category.id, "Reading session", "Log a reading session", ActivityFields(())
+    )
+    owner = str(uuid4())
+    other_user = str(uuid4())
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    end = start + timedelta(days=1)
+
+    try:
+        async with engine.begin() as connection:
+            await CategoryRepository(connection).add(category)
+            templates = ActivityTemplateRepository(connection)
+            first = await templates.create(details)
+            different = await templates.create(details)
+            assert await templates.publish(first.template_id, first.version)
+            assert await templates.publish(different.template_id, different.version)
+            repository = ActivityRepository(connection)
+            at_start = ActivityEntry(first.template_id, first.version, start, {})
+            await repository.create(owner, at_start)
+            await repository.create(
+                owner, replace(at_start, occurred_at=start - timedelta(microseconds=1))
+            )
+            await repository.create(owner, replace(at_start, occurred_at=end))
+            await repository.create(other_user, at_start)
+            await repository.create(
+                owner, replace(at_start, template_id=different.template_id)
+            )
+            deleted = await repository.create(owner, at_start)
+            assert await repository.delete(owner, deleted.id)
+            replacement = await templates.create_replacement(first.template_id, details)
+            assert replacement is not None
+            assert await templates.publish(first.template_id, replacement.version)
+            inside = replace(
+                at_start,
+                template_version=replacement.version,
+                occurred_at=end - timedelta(microseconds=1),
+            )
+            await repository.create(owner, inside)
+
+            # When
+            newest = await repository.list(
+                owner, limit=1, template_id=first.template_id, start=start, end=end
+            )
+            last = newest[0]
+            earlier = await repository.list(
+                owner,
+                limit=10,
+                template_id=first.template_id,
+                start=start,
+                end=end,
+                before=(last.entry.occurred_at, last.id),
+            )
+
+            # Then
+            assert [record.entry for record in newest + earlier] == [inside, at_start]
+    finally:
+        await engine.dispose()

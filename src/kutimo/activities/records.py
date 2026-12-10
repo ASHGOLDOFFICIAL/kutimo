@@ -1,6 +1,6 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -120,12 +120,32 @@ class ActivityRepository:
         limit: int,
         before: tuple[datetime, UUID] | None = None,
         show_deleted: bool = False,
+        template_id: UUID | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
     ) -> list[ActivityRecord]:
+        """List an owner's records with optional inclusive start and exclusive end."""
         if limit < 1:
             raise ValueError("Activity page size must be positive")
+        if any(
+            bound is not None and bound.utcoffset() is None for bound in (start, end)
+        ):
+            raise ValueError("Window bounds must include a UTC offset")
+        if (
+            start is not None
+            and end is not None
+            and start.astimezone(UTC) >= end.astimezone(UTC)
+        ):
+            raise ValueError("Window end must be after its start")
         query = select(records).where(records.c.owner_id == owner_id)
         if not show_deleted:
             query = query.where(records.c.deleted_at.is_(None))
+        if template_id is not None:
+            query = query.where(records.c.template_id == template_id)
+        if start is not None:
+            query = query.where(records.c.occurred_at >= start)
+        if end is not None:
+            query = query.where(records.c.occurred_at < end)
         if before is not None:
             query = query.where(
                 tuple_(records.c.occurred_at, records.c.id) < tuple_(*before)

@@ -1,44 +1,30 @@
 # Kutimo
 
-Kutimo is the simple habit tracking service.
+Kutimo is the habit and activity tracking service. It uses FastAPI and PostgreSQL.
 
-## Set up
+## Run locally
+
+Enter the development shell, then create a local environment file on first checkout.
 
 ```sh
 nix develop
-install -m 600 .env.example .env  # First checkout only
+test -f .env || install -m 600 .env.example .env
+just build
+just up
+just migrate
+curl --fail http://127.0.0.1:8000/health
+```
+
+Edit `.env` to change the local bind address, port, or PostgreSQL credentials.
+The health check above uses the example address and port. Run `just down` to
+stop the stack.
+
+## Development checks
+
+The database tests start PostgreSQL with Testcontainers. Have Docker or the
+rootless Podman API socket running before invoking the checks.
+
+```sh
 uv sync --locked
 just check
 ```
-
-## Configuration
-
-| Variable                                            | Purpose                                                                                                                                        |
-|-----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| `KUTIMO_HOST`, `KUTIMO_PORT`                        | Application listener inside the container. Compose maps these to `UVICORN_HOST` and `UVICORN_PORT`. Use `0.0.0.0` for the local Compose stack. |
-| `KUTIMO_HOST_BIND`, `KUTIMO_HOST_PORT`              | Host address and port for the published HTTP endpoint. The example uses loopback.                                                              |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Local PostgreSQL bootstrap settings. Compose reuses these values for `DATABASE_NAME`, `DATABASE_USER`, and `DATABASE_PASSWORD`.                |
-
-## Database migrations
-
-Build the image and start the local stack with `just build` and `just up`. Run
-`just migrate` to apply Alembic revisions in a one-off container using the
-same structured database configuration as the application. Migration execution
-is explicit and independent of application startup. The migration directory
-currently has no domain revisions. Generate the first revision once its schema
-has been agreed.
-
-`DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, and
-`DATABASE_PASSWORD` are required for online migrations. Compose supplies these
-from the service name, internal port, and PostgreSQL settings. The application
-liveness endpoint continues to work independently of database settings.
-
-## External integration
-
-The Rajtigo permission client implements the request and response in the supplied
-OpenAPI contract. Its caller supplies an HTTP client with the deployment's
-Rajtigo API base URL ending in `/v1` and the verified Autentigo access token.
-Denials return false. Invalid replies and upstream failures raise separate errors
-for the eventual API layer to map according to the approved policy. No public
-route uses the client yet. Local token verification and the route permission
-policy depend on the security decisions in `requirements.md`.

@@ -28,4 +28,4 @@ RUN addgroup -S kutimo \
 
 USER kutimo
 
-CMD ["sh", "-ec", ": \"${UVICORN_HOST:?Set UVICORN_HOST}\" \"${UVICORN_PORT:?Set UVICORN_PORT}\"; exec uvicorn kutimo.main:app"]
+CMD ["python", "-m", "kutimo.main"]

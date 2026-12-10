@@ -4,8 +4,13 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      UVICORN_HOST: ${KUTIMO_HOST:?Required}
-      UVICORN_PORT: ${KUTIMO_PORT:?Required}
+      GRPC_HOST: ${KUTIMO_HOST:?Required}
+      GRPC_PORT: ${KUTIMO_PORT:?Required}
+      AUTH_ALGORITHM: ${AUTH_ALGORITHM:-}
+      AUTH_ISSUER: ${AUTH_ISSUER:-}
+      AUTH_ACCESS_PUBLIC_KEY_PEM: ${AUTH_ACCESS_PUBLIC_KEY_PEM:-}
+      RAJTIGO_BASE_URL: ${RAJTIGO_BASE_URL:-}
+      RAJTIGO_ACTIVITY_TEMPLATES_PERMISSION: ${RAJTIGO_ACTIVITY_TEMPLATES_PERMISSION:-}
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
       DATABASE_NAME: ${POSTGRES_DB:?Required}

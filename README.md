@@ -1,6 +1,6 @@
 # Kutimo
 
-Kutimo is the habit and activity tracking service. It uses FastAPI and PostgreSQL.
+Kutimo is the habit and activity tracking service. It uses gRPC and PostgreSQL.
 
 ## Run locally
 
@@ -12,12 +12,11 @@ test -f .env || install -m 600 .env.example .env
 just build
 just up
 just migrate
-curl --fail http://127.0.0.1:8000/health
+just health
 ```
 
 Edit `.env` to change the local bind address, port, or PostgreSQL credentials.
-The health check above uses the example address and port. Run `just down` to
-stop the stack.
+Run `just down` to stop the stack.
 
 ## Development checks
 

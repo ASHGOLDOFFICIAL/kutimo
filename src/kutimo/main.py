@@ -1,12 +1,123 @@
-from fastapi import FastAPI
+import asyncio
+import signal
+from collections.abc import AsyncGenerator
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Annotated
 
-app = FastAPI(
-    title="Kutimo",
-    description="Habit and activity tracking service",
-    version="0.1.0",
-)
+import grpc.aio
+from cryptography.exceptions import UnsupportedAlgorithm
+from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+from grpc_reflection.v1alpha import reflection
+from httpx import AsyncClient
+from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from kutimo.activities.rpc_admin import ActivityTemplateAdministration
+from kutimo.activities.rpc_context import ActivityRpcContext
+from kutimo.activities.rpc_service import ActivityService
+from kutimo.auth.access_tokens import AccessTokenSettings, AccessTokenVerifier
+from kutimo.database import DatabaseSettings
+from kutimo.integrations.rajtigo import Rajtigo, RajtigoSettings
+from kutimo.rpc.v1 import activity_pb2, activity_pb2_grpc
 
 
-@app.get("/health", tags=["health"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+class GrpcSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="GRPC_")
+
+    host: Annotated[str, Field(min_length=1)]
+    port: Annotated[int, Field(ge=1, le=65535)]
+
+    @classmethod
+    def from_environment(cls) -> "GrpcSettings":
+        return cls()  # pyright: ignore[reportCallIssue]
+
+
+@asynccontextmanager
+async def serve(
+    address: str,
+    engine: AsyncEngine | None,
+    verifier: AccessTokenVerifier | None,
+    *,
+    rajtigo: Rajtigo | None = None,
+    activity_templates_permission: str | None = None,
+) -> AsyncGenerator[int]:
+    server = grpc.aio.server()
+    request_context = ActivityRpcContext(
+        engine, verifier, rajtigo, activity_templates_permission
+    )
+    activity_pb2_grpc.add_ActivityServiceServicer_to_server(
+        ActivityService(request_context), server
+    )
+    activity_pb2_grpc.add_ActivityTemplateAdminServiceServicer_to_server(
+        ActivityTemplateAdministration(request_context), server
+    )
+    health_service = health.aio.HealthServicer()
+    health_pb2_grpc.add_HealthServicer_to_server(health_service, server)
+    service_name = activity_pb2.DESCRIPTOR.services_by_name["ActivityService"].full_name
+    admin_name = activity_pb2.DESCRIPTOR.services_by_name[
+        "ActivityTemplateAdminService"
+    ].full_name
+    reflection.enable_server_reflection(
+        (service_name, admin_name, health.SERVICE_NAME, reflection.SERVICE_NAME), server
+    )
+    port = server.add_insecure_port(address)
+    await server.start()
+    try:
+        await health_service.set(service_name, health_pb2.HealthCheckResponse.SERVING)
+        await health_service.set(admin_name, health_pb2.HealthCheckResponse.SERVING)
+        yield port
+    finally:
+        await health_service.enter_graceful_shutdown()
+        await server.stop(grace=5)
+
+
+async def main() -> None:
+    settings = GrpcSettings.from_environment()
+    shutdown = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for termination_signal in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(termination_signal, shutdown.set)
+
+    try:
+        engine = create_async_engine(
+            DatabaseSettings.from_environment().sqlalchemy_url()
+        )
+    except ValidationError:
+        engine = None
+    try:
+        verifier = AccessTokenVerifier(AccessTokenSettings.from_environment())
+    except (ValueError, UnsupportedAlgorithm):
+        verifier = None
+
+    try:
+        async with AsyncExitStack() as resources:
+            rajtigo = None
+            permission = None
+            try:
+                authorization = RajtigoSettings.from_environment()
+            except ValidationError:
+                pass
+            else:
+                client = await resources.enter_async_context(
+                    AsyncClient(base_url=str(authorization.base_url), timeout=5.0)
+                )
+                rajtigo = Rajtigo(client)
+                permission = authorization.activity_templates_permission
+            await resources.enter_async_context(
+                serve(
+                    f"{settings.host}:{settings.port}",
+                    engine,
+                    verifier,
+                    rajtigo=rajtigo,
+                    activity_templates_permission=permission,
+                )
+            )
+            await shutdown.wait()
+    finally:
+        if engine is not None:
+            await engine.dispose()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

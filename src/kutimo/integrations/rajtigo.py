@@ -1,7 +1,44 @@
+from typing import Annotated
 from urllib.parse import quote
 
 from httpx import AsyncClient, RequestError
-from pydantic import BaseModel, ValidationError
+from pydantic import (
+    AnyHttpUrl,
+    BaseModel,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class RajtigoSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="RAJTIGO_", hide_input_in_errors=True)
+
+    base_url: AnyHttpUrl
+    activity_templates_permission: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1)
+    ]
+
+    @field_validator("base_url")
+    @classmethod
+    def validate_base_url(cls, url: AnyHttpUrl) -> AnyHttpUrl:
+        if (
+            not url.path
+            or not url.path.rstrip("/").endswith("/v1")
+            or url.query is not None
+            or url.fragment is not None
+            or url.username is not None
+            or url.password is not None
+        ):
+            raise ValueError(
+                "Rajtigo base URL must end in /v1 and contain no credentials"
+            )
+        return url
+
+    @classmethod
+    def from_environment(cls) -> "RajtigoSettings":
+        return cls()  # pyright: ignore[reportCallIssue]
 
 
 class PermissionServiceUnavailable(Exception):

@@ -9,12 +9,15 @@ authors = [
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.20.1",
-    "fastapi>=0.166.0",
+    "googleapis-common-protos>=1.76.0",
+    "grpcio>=1.86.0",
+    "grpcio-health-checking>=1.86.0",
+    "grpcio-reflection>=1.86.0",
     "httpx>=0.28.1",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pyjwt[crypto]>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.10",
-    "uvicorn[standard]>=0.56.0",
 ]
 
 [build-system]
@@ -23,16 +26,20 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "grpcio-tools>=1.86.0",
+    "mypy-protobuf>=5.1.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "testcontainers[postgres]>=4.15.0",
+    "types-grpcio>=1.85.0.20261122",
 ]
 
 [tool.ruff]
 target-version = "py313"
 line-length = 88
 src = ["src", "tests"]
+extend-exclude = ["src/kutimo/rpc/v1/*_pb2*.py*"]
 
 [tool.ruff.lint]
 select = [
@@ -54,7 +61,7 @@ indent-style = "space"
 
 [tool.pyright]
 include = ["src", "tests", "migrations"]
-exclude = [".venv"]
+exclude = [".venv", "src/kutimo/rpc/v1"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 venvPath = "."

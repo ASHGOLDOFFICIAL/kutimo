@@ -4,7 +4,7 @@ from uuid import UUID
 _category_equality = re.compile(r'category_id\s*=\s*"([0-9a-fA-F-]{36})"')
 
 
-class InvalidActivityTemplateFilter(ValueError):
+class InvalidCategoryFilter(ValueError):
     pass
 
 
@@ -17,6 +17,6 @@ def category_filter(expression: str | None) -> UUID | None:
             return UUID(match[1])
         except ValueError:
             pass
-    raise InvalidActivityTemplateFilter(
+    raise InvalidCategoryFilter(
         'Use a category filter in the form category_id = "<UUID>".'
     )

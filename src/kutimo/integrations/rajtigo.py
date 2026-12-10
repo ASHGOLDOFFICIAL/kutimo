@@ -24,6 +24,7 @@ class RajtigoSettings(BaseSettings):
     base_url: AnyHttpUrl
     activity_templates_permission: PermissionIdentifier | None = None
     categories_permission: PermissionIdentifier | None = None
+    habit_templates_permission: PermissionIdentifier | None = None
 
     @field_validator("base_url")
     @classmethod

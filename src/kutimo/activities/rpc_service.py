@@ -1,7 +1,6 @@
 from grpc import StatusCode
 from grpc.aio import ServicerContext
 
-from kutimo.activities.filters import InvalidActivityTemplateFilter, category_filter
 from kutimo.activities.pagination import (
     history_position,
     history_token,
@@ -20,6 +19,7 @@ from kutimo.activities.rpc_models import (
     template_message,
 )
 from kutimo.activities.templates import ActivityTemplateRepository
+from kutimo.catalogue.filters import InvalidCategoryFilter, category_filter
 from kutimo.rpc.context import RpcContext, invalid_argument
 from kutimo.rpc.errors import RpcFailure
 from kutimo.rpc.pagination import page_size
@@ -43,11 +43,9 @@ class ActivityService(ActivityServiceServicer):
             limit = page_size(request.page_size)
             try:
                 if len(request.filter) > 128:
-                    raise InvalidActivityTemplateFilter(
-                        "The filter exceeds 128 characters."
-                    )
+                    raise InvalidCategoryFilter("The filter exceeds 128 characters.")
                 category_id = category_filter(request.filter)
-            except InvalidActivityTemplateFilter as error:
+            except InvalidCategoryFilter as error:
                 raise invalid_argument("INVALID_FILTER", error) from None
             after = (
                 template_position(request.page_token, category_id)

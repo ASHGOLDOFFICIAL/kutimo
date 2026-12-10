@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+    branches: ["master"]
+  push:
+    branches: ["master"]
+    tags: ["*"]
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  checkstyle:
+    name: Checkstyle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+      - name: Use Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Install locked dependencies
+        run: nix develop --command uv sync --locked
+      - name: Check lint, formatting, and types
+        run: nix develop --command just checkstyle
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+      - name: Use Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Build and install the runtime package
+        run: nix develop --command uv sync --locked --no-dev --no-editable
+      - name: Compile Python source
+        run: nix develop --command python -m compileall -q src migrations tests
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+      - name: Use Nix cache
+        uses: DeterminateSystems/magic-nix-cache-action@v15
+      - name: Test project
+        run: nix develop --command just test

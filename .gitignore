@@ -1,0 +1,33 @@
+# IDE
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment
+.venv/
+
+# Environment
+.env
+.env.*
+!.env.example
+.aws/
+
+# Nix
+.direnv/
+result
+result-*
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Tooling
+.ruff_cache/
+.mypy_cache/

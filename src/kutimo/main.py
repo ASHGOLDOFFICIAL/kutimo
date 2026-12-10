@@ -18,6 +18,8 @@ from kutimo.activities.rpc_service import ActivityService
 from kutimo.auth.access_tokens import AccessTokenSettings, AccessTokenVerifier
 from kutimo.catalogue.rpc_service import CategoryService
 from kutimo.database import DatabaseSettings
+from kutimo.habits.rpc_admin import HabitTemplateAdministration
+from kutimo.habits.rpc_service import HabitService
 from kutimo.integrations.rajtigo import Rajtigo, RajtigoSettings
 from kutimo.rpc.context import RpcContext
 from kutimo.rpc.v1 import (
@@ -25,6 +27,8 @@ from kutimo.rpc.v1 import (
     activity_pb2_grpc,
     category_pb2,
     category_pb2_grpc,
+    habit_pb2,
+    habit_pb2_grpc,
 )
 
 
@@ -48,6 +52,7 @@ async def serve(
     rajtigo: Rajtigo | None = None,
     activity_templates_permission: str | None = None,
     categories_permission: str | None = None,
+    habit_templates_permission: str | None = None,
 ) -> AsyncGenerator[int]:
     server = grpc.aio.server()
     request_context = RpcContext(engine, verifier, rajtigo)
@@ -61,11 +66,21 @@ async def serve(
     category_pb2_grpc.add_CategoryServiceServicer_to_server(
         CategoryService(request_context, categories_permission), server
     )
+    habit_pb2_grpc.add_HabitServiceServicer_to_server(
+        HabitService(request_context), server
+    )
+    habit_pb2_grpc.add_HabitTemplateAdminServiceServicer_to_server(
+        HabitTemplateAdministration(request_context, habit_templates_permission), server
+    )
     health_service = health.aio.HealthServicer()
     health_pb2_grpc.add_HealthServicer_to_server(health_service, server)
     service_names = tuple(
         service.full_name
-        for descriptor in (activity_pb2.DESCRIPTOR, category_pb2.DESCRIPTOR)
+        for descriptor in (
+            activity_pb2.DESCRIPTOR,
+            category_pb2.DESCRIPTOR,
+            habit_pb2.DESCRIPTOR,
+        )
         for service in descriptor.services_by_name.values()
     )
     reflection.enable_server_reflection(
@@ -107,6 +122,7 @@ async def main() -> None:
             rajtigo = None
             activity_templates_permission = None
             categories_permission = None
+            habit_templates_permission = None
             try:
                 authorization = RajtigoSettings.from_environment()
             except ValidationError:
@@ -120,6 +136,7 @@ async def main() -> None:
                     authorization.activity_templates_permission
                 )
                 categories_permission = authorization.categories_permission
+                habit_templates_permission = authorization.habit_templates_permission
             await resources.enter_async_context(
                 serve(
                     f"{settings.host}:{settings.port}",
@@ -128,6 +145,7 @@ async def main() -> None:
                     rajtigo=rajtigo,
                     activity_templates_permission=activity_templates_permission,
                     categories_permission=categories_permission,
+                    habit_templates_permission=habit_templates_permission,
                 )
             )
             await shutdown.wait()

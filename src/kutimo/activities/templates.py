@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from enum import StrEnum
 from uuid import UUID, uuid4
 
 from pydantic import TypeAdapter
@@ -21,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql.elements import ColumnElement
 
 from kutimo.activities.fields import ActivityFields
+from kutimo.catalogue.template_status import TemplateStatus as TemplateStatus
 
 metadata = MetaData()
 templates = Table(
@@ -41,12 +41,6 @@ versions = Table(
 )
 
 fields_adapter = TypeAdapter(ActivityFields)
-
-
-class TemplateStatus(StrEnum):
-    DRAFT = "draft"
-    PUBLISHED = "published"
-    ARCHIVED = "archived"
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,8 +139,14 @@ class ActivityTemplateRepository:
             return None
         return await self.get(template_id, version)
 
-    async def get_published(self, template_id: UUID) -> ActivityTemplateVersion | None:
-        return await self._get_by_status(template_id, TemplateStatus.PUBLISHED)
+    async def get_published(
+        self, template_id: UUID, *, lock_for_share: bool = False
+    ) -> ActivityTemplateVersion | None:
+        return await self._get(
+            template_id,
+            versions.c.status == TemplateStatus.PUBLISHED,
+            lock_for_share=lock_for_share,
+        )
 
     async def list_published(
         self, *, limit: int, after: UUID | None = None, category_id: UUID | None = None

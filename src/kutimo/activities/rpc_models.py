@@ -11,7 +11,6 @@ from kutimo.activities.templates import (
     ActivityTemplateVersion,
     TemplateStatus,
 )
-from kutimo.rpc.resource_names import resource_id
 from kutimo.rpc.v1 import activity_pb2 as pb
 
 _field_types = {
@@ -26,16 +25,6 @@ _template_states = {
     TemplateStatus.ARCHIVED: pb.TEMPLATE_STATE_ARCHIVED,
 }
 _domain_field_types = {wire: domain for domain, wire in _field_types.items()}
-
-
-def template_version_id(name: str) -> tuple[UUID, int]:
-    template, separator, raw_version = name.partition("/versions/")
-    if not separator or not re.fullmatch(r"[1-9][0-9]{0,9}", raw_version):
-        raise ValueError("Use an activity template version resource name.")
-    version = int(raw_version)
-    if version >= 2**31:
-        raise ValueError("The template version exceeds the supported range.")
-    return resource_id(template, "activityTemplates"), version
 
 
 def occurred_at(record: pb.ActivityRecord) -> datetime:

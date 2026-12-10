@@ -9,7 +9,6 @@ from kutimo.activities.rpc_models import (
     read_template_fields,
     template_display_name,
     template_message,
-    template_version_id,
     template_version_message,
 )
 from kutimo.activities.templates import (
@@ -20,7 +19,7 @@ from kutimo.activities.templates import (
 from kutimo.catalogue.categories import CategoryRepository
 from kutimo.rpc.context import PermissionCheck, RpcContext
 from kutimo.rpc.errors import RpcFailure
-from kutimo.rpc.resource_names import resource_id
+from kutimo.rpc.resource_names import resource_id, version_id
 from kutimo.rpc.v1 import activity_pb2 as pb
 from kutimo.rpc.v1.activity_pb2_grpc import ActivityTemplateAdminServiceServicer
 
@@ -85,7 +84,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             connection,
             _,
         ):
-            template_id, version = template_version_id(request.name)
+            template_id, version = version_id(request.name, "activityTemplates")
             current = await ActivityTemplateRepository(connection).get(
                 template_id, version
             )
@@ -105,7 +104,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
             _,
         ):
             patch = request.activity_template_version
-            template_id, version = template_version_id(patch.name)
+            template_id, version = version_id(patch.name, "activityTemplates")
             repository = ActivityTemplateRepository(connection)
             current = await repository.get_for_update(template_id, version)
             if current is None:
@@ -182,7 +181,7 @@ class ActivityTemplateAdministration(ActivityTemplateAdminServiceServicer):
 async def _change_publication(
     connection: AsyncConnection, name: str, *, publish: bool
 ) -> pb.ActivityTemplateVersion:
-    template_id, version = template_version_id(name)
+    template_id, version = version_id(name, "activityTemplates")
     repository = ActivityTemplateRepository(connection)
     if await repository.get_for_update(template_id, version) is None:
         raise _version_missing()

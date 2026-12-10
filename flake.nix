@@ -34,6 +34,15 @@
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
             PODMAN_COMPOSE_PROVIDER = "${pkgs.podman-compose}/bin/podman-compose";
           };
+
+          shellHook = ''
+            podman_socket="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
+            if [ -z "''${DOCKER_HOST:-}" ] && [ -S "$podman_socket" ]; then
+              export DOCKER_HOST="unix://$podman_socket"
+              export TESTCONTAINERS_RYUK_DISABLED="''${TESTCONTAINERS_RYUK_DISABLED:-true}"
+            fi
+            unset podman_socket
+          '';
         };
       });
 }

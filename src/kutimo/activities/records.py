@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -121,6 +121,7 @@ class ActivityRepository:
         before: tuple[datetime, UUID] | None = None,
         show_deleted: bool = False,
         template_id: UUID | None = None,
+        template_versions: Collection[int] | None = None,
         start: datetime | None = None,
         end: datetime | None = None,
     ) -> list[ActivityRecord]:
@@ -142,6 +143,12 @@ class ActivityRepository:
             query = query.where(records.c.deleted_at.is_(None))
         if template_id is not None:
             query = query.where(records.c.template_id == template_id)
+        if template_versions is not None:
+            if template_id is None:
+                raise ValueError(
+                    "Specify the activity template when filtering by version"
+                )
+            query = query.where(records.c.template_version.in_(template_versions))
         if start is not None:
             query = query.where(records.c.occurred_at >= start)
         if end is not None:

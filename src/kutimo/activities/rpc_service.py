@@ -11,23 +11,25 @@ from kutimo.activities.pagination import (
 from kutimo.activities.records import (
     ActivityEntry,
     ActivityRepository,
+    ActivityTemplateUnavailable,
 )
-from kutimo.activities.rpc_context import ActivityRpcContext
 from kutimo.activities.rpc_models import (
     occurred_at,
     read_values,
     record_message,
-    resource_id,
     template_message,
 )
 from kutimo.activities.templates import ActivityTemplateRepository
+from kutimo.rpc.context import RpcContext, invalid_argument
 from kutimo.rpc.errors import RpcFailure
+from kutimo.rpc.pagination import page_size
+from kutimo.rpc.resource_names import resource_id
 from kutimo.rpc.v1 import activity_pb2 as pb
 from kutimo.rpc.v1.activity_pb2_grpc import ActivityServiceServicer
 
 
 class ActivityService(ActivityServiceServicer):
-    def __init__(self, request_context: ActivityRpcContext) -> None:
+    def __init__(self, request_context: RpcContext) -> None:
         self._context = request_context
 
     async def ListActivityTemplates(
@@ -38,12 +40,15 @@ class ActivityService(ActivityServiceServicer):
         ],
     ) -> pb.ListActivityTemplatesResponse:
         async with self._context.request(context) as (connection, _):
-            limit = _page_size(request.page_size)
-            if len(request.filter) > 128:
-                raise InvalidActivityTemplateFilter(
-                    "The filter exceeds 128 characters."
-                )
-            category_id = category_filter(request.filter)
+            limit = page_size(request.page_size)
+            try:
+                if len(request.filter) > 128:
+                    raise InvalidActivityTemplateFilter(
+                        "The filter exceeds 128 characters."
+                    )
+                category_id = category_filter(request.filter)
+            except InvalidActivityTemplateFilter as error:
+                raise invalid_argument("INVALID_FILTER", error) from None
             after = (
                 template_position(request.page_token, category_id)
                 if request.page_token
@@ -90,15 +95,22 @@ class ActivityService(ActivityServiceServicer):
             activity = request.activity_record
             if activity.template_version < 1:
                 raise ValueError("Supply a positive template version.")
-            record = await ActivityRepository(connection).create(
-                str(user),
-                ActivityEntry(
-                    resource_id(activity.activity_template, "activityTemplates"),
-                    activity.template_version,
-                    occurred_at(activity),
-                    read_values(activity.values.fields),
-                ),
-            )
+            try:
+                record = await ActivityRepository(connection).create(
+                    str(user),
+                    ActivityEntry(
+                        resource_id(activity.activity_template, "activityTemplates"),
+                        activity.template_version,
+                        occurred_at(activity),
+                        read_values(activity.values.fields),
+                    ),
+                )
+            except ActivityTemplateUnavailable:
+                raise RpcFailure(
+                    StatusCode.NOT_FOUND,
+                    "ACTIVITY_TEMPLATE_VERSION_NOT_FOUND",
+                    "Published activity template version not found.",
+                ) from None
             return record_message(record)
 
     async def ListActivityRecords(
@@ -109,7 +121,7 @@ class ActivityService(ActivityServiceServicer):
         ],
     ) -> pb.ListActivityRecordsResponse:
         async with self._context.request(context) as (connection, user):
-            limit = _page_size(request.page_size)
+            limit = page_size(request.page_size)
             before = (
                 history_position(
                     request.page_token, user, show_deleted=request.show_deleted
@@ -218,12 +230,6 @@ class ActivityService(ActivityServiceServicer):
             if record is None:
                 raise _record_not_found()
             return record_message(record)
-
-
-def _page_size(requested: int) -> int:
-    if requested < 0:
-        raise ValueError("Page size must be nonnegative.")
-    return min(requested or 50, 100)
 
 
 def _record_not_found() -> RpcFailure:

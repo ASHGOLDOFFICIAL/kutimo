@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package aulune.kutimo.v1;
+
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/field_mask.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "CategoryProto";
+option java_package = "org.aulune.kutimo.v1";
+
+service CategoryService {
+  // List categories.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
+
+  // Get a category by name.
+  rpc GetCategory(GetCategoryRequest) returns (Category) {
+    option (google.api.method_signature) = "name";
+  }
+
+  // Create a category.
+  rpc CreateCategory(CreateCategoryRequest) returns (Category) {
+    option (google.api.method_signature) = "category,category_id";
+  }
+
+  // Update a category.
+  rpc UpdateCategory(UpdateCategoryRequest) returns (Category) {
+    option (google.api.method_signature) = "category,update_mask";
+  }
+}
+
+message Category {
+  option (google.api.resource) = {
+    type: "kutimo.aulune/Category"
+    pattern: "categories/{category}"
+    singular: "category"
+    plural: "categories"
+  };
+
+  // Format: categories/{category}.
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string display_name = 2 [(google.api.field_behavior) = REQUIRED];
+  optional string description = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListCategoriesRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListCategoriesResponse {
+  repeated Category categories = 1;
+  string next_page_token = 2;
+}
+
+message GetCategoryRequest {
+  // Format: categories/{category}.
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference).type = "kutimo.aulune/Category"
+  ];
+}
+
+message CreateCategoryRequest {
+  Category category = 1 [(google.api.field_behavior) = REQUIRED];
+  // Optional UUID. The service assigns one if omitted.
+  string category_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message UpdateCategoryRequest {
+  Category category = 1 [(google.api.field_behavior) = REQUIRED];
+  // Mutable fields are display_name and description.
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}

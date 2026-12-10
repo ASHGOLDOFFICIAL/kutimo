@@ -11,14 +11,19 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+PermissionIdentifier = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1)
+]
+
 
 class RajtigoSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="RAJTIGO_", hide_input_in_errors=True)
+    model_config = SettingsConfigDict(
+        env_prefix="RAJTIGO_", env_ignore_empty=True, hide_input_in_errors=True
+    )
 
     base_url: AnyHttpUrl
-    activity_templates_permission: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1)
-    ]
+    activity_templates_permission: PermissionIdentifier | None = None
+    categories_permission: PermissionIdentifier | None = None
 
     @field_validator("base_url")
     @classmethod

@@ -21,6 +21,7 @@ from kutimo.database import DatabaseSettings
 from kutimo.habits.rpc_admin import HabitTemplateAdministration
 from kutimo.habits.rpc_service import HabitService
 from kutimo.integrations.rajtigo import Rajtigo, RajtigoSettings
+from kutimo.metrics.rpc_admin import MetricDefinitionAdministration
 from kutimo.rpc.context import RpcContext
 from kutimo.rpc.v1 import (
     activity_pb2,
@@ -29,6 +30,8 @@ from kutimo.rpc.v1 import (
     category_pb2_grpc,
     habit_pb2,
     habit_pb2_grpc,
+    metric_pb2,
+    metric_pb2_grpc,
 )
 
 
@@ -53,6 +56,7 @@ async def serve(
     activity_templates_permission: str | None = None,
     categories_permission: str | None = None,
     habit_templates_permission: str | None = None,
+    metric_definitions_permission: str | None = None,
 ) -> AsyncGenerator[int]:
     server = grpc.aio.server()
     request_context = RpcContext(engine, verifier, rajtigo)
@@ -72,6 +76,10 @@ async def serve(
     habit_pb2_grpc.add_HabitTemplateAdminServiceServicer_to_server(
         HabitTemplateAdministration(request_context, habit_templates_permission), server
     )
+    metric_pb2_grpc.add_MetricDefinitionAdminServiceServicer_to_server(
+        MetricDefinitionAdministration(request_context, metric_definitions_permission),
+        server,
+    )
     health_service = health.aio.HealthServicer()
     health_pb2_grpc.add_HealthServicer_to_server(health_service, server)
     service_names = tuple(
@@ -80,6 +88,7 @@ async def serve(
             activity_pb2.DESCRIPTOR,
             category_pb2.DESCRIPTOR,
             habit_pb2.DESCRIPTOR,
+            metric_pb2.DESCRIPTOR,
         )
         for service in descriptor.services_by_name.values()
     )
@@ -123,6 +132,7 @@ async def main() -> None:
             activity_templates_permission = None
             categories_permission = None
             habit_templates_permission = None
+            metric_definitions_permission = None
             try:
                 authorization = RajtigoSettings.from_environment()
             except ValidationError:
@@ -137,6 +147,9 @@ async def main() -> None:
                 )
                 categories_permission = authorization.categories_permission
                 habit_templates_permission = authorization.habit_templates_permission
+                metric_definitions_permission = (
+                    authorization.metric_definitions_permission
+                )
             await resources.enter_async_context(
                 serve(
                     f"{settings.host}:{settings.port}",
@@ -146,6 +159,7 @@ async def main() -> None:
                     activity_templates_permission=activity_templates_permission,
                     categories_permission=categories_permission,
                     habit_templates_permission=habit_templates_permission,
+                    metric_definitions_permission=metric_definitions_permission,
                 )
             )
             await shutdown.wait()

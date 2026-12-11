@@ -25,6 +25,7 @@ class RajtigoSettings(BaseSettings):
     activity_templates_permission: PermissionIdentifier | None = None
     categories_permission: PermissionIdentifier | None = None
     habit_templates_permission: PermissionIdentifier | None = None
+    metric_definitions_permission: PermissionIdentifier | None = None
 
     @field_validator("base_url")
     @classmethod

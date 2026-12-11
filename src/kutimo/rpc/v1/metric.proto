@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package aulune.kutimo.v1;
+
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option java_multiple_files = true;
+option java_outer_classname = "MetricProto";
+option java_package = "org.aulune.kutimo.v1";
+
+// Manage the activity metrics Kutimo publishes to Premio.
+service MetricDefinitionAdminService {
+  rpc CreateMetricDefinition(CreateMetricDefinitionRequest) returns (MetricDefinition) {
+    option (google.api.method_signature) = "metric_definition";
+  }
+
+  rpc GetMetricDefinition(GetMetricDefinitionRequest) returns (MetricDefinition) {
+    option (google.api.method_signature) = "name";
+  }
+
+  rpc ListMetricDefinitions(ListMetricDefinitionsRequest) returns (ListMetricDefinitionsResponse);
+}
+
+enum MetricAggregation {
+  METRIC_AGGREGATION_UNSPECIFIED = 0;
+  METRIC_AGGREGATION_COUNT = 1;
+  METRIC_AGGREGATION_SUM = 2;
+}
+
+message MetricDefinition {
+  option (google.api.resource) = {
+    type: "kutimo.aulune/MetricDefinition"
+    pattern: "metricDefinitions/{metric_definition}"
+    singular: "metricDefinition"
+    plural: "metricDefinitions"
+  };
+
+  // Format: metricDefinitions/{metric_definition}.
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  // Stable key used by Premio awards.
+  string metric_key = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  string activity_template = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = IMMUTABLE,
+    (google.api.resource_reference).type = "kutimo.aulune/ActivityTemplate"
+  ];
+  MetricAggregation aggregation = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  // Required for a sum. Omit for a count.
+  optional string field_key = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  optional string unit = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool backfill_complete = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message CreateMetricDefinitionRequest {
+  MetricDefinition metric_definition = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMetricDefinitionRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference).type = "kutimo.aulune/MetricDefinition"
+  ];
+}
+
+message ListMetricDefinitionsRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListMetricDefinitionsResponse {
+  repeated MetricDefinition metric_definitions = 1;
+  string next_page_token = 2;
+}

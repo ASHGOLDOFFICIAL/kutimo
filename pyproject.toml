@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "aio-pika>=9.5,<10",
     "alembic>=1.20.1",
     "googleapis-common-protos>=1.76.0",
     "grpcio>=1.86.0",

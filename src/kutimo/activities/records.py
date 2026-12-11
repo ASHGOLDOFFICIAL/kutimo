@@ -4,39 +4,24 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
-    Column,
-    DateTime,
-    Integer,
-    MetaData,
-    Table,
-    Text,
-    Uuid,
     func,
     insert,
     select,
     tuple_,
     update,
 )
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql.elements import ColumnElement
 
+from kutimo.activities.record_storage import records
 from kutimo.activities.templates import ActivityTemplateRepository
+from kutimo.metrics.activity_metrics import (
+    lock_activity_source,
+    refresh_activity_metrics,
+)
 
 type ActivityValue = int | float | str | bool
-
-records = Table(
-    "activity_records",
-    MetaData(),
-    Column("id", Uuid, primary_key=True),
-    Column("owner_id", Text, nullable=False),
-    Column("template_id", Uuid, nullable=False),
-    Column("template_version", Integer, nullable=False),
-    Column("occurred_at", DateTime(timezone=True), nullable=False),
-    Column("values", JSONB, nullable=False),
-    Column("deleted_at", DateTime(timezone=True)),
-)
 
 
 class ActivityTemplateUnavailable(ValueError):
@@ -82,6 +67,7 @@ class ActivityRepository:
             )
         values = dict(entry.values)
         template.details.fields.validate(values)
+        await lock_activity_source(self._connection, owner_id, entry.template_id)
         record_id = uuid4()
         await self._connection.execute(
             insert(records).values(
@@ -93,6 +79,7 @@ class ActivityRepository:
                 values=values,
             )
         )
+        await refresh_activity_metrics(self._connection, owner_id, entry.template_id)
         return ActivityRecord(
             record_id,
             owner_id,
@@ -172,6 +159,8 @@ class ActivityRepository:
         occurred_at: datetime | None = None,
         values: Mapping[str, ActivityValue] | None = None,
     ) -> ActivityRecord | None:
+        if not await self._lock_record_source(owner_id, record_id):
+            return None
         result = await self._connection.execute(
             select(records)
             .where(self._owned_active_record(owner_id, record_id))
@@ -200,9 +189,12 @@ class ActivityRepository:
         )
         if result.scalar_one_or_none() is None:
             return None
+        await refresh_activity_metrics(self._connection, owner_id, entry.template_id)
         return replace(record, entry=entry)
 
     async def delete(self, owner_id: str, record_id: UUID) -> ActivityRecord | None:
+        if not await self._lock_record_source(owner_id, record_id):
+            return None
         result = await self._connection.execute(
             update(records)
             .where(self._owned_active_record(owner_id, record_id))
@@ -210,7 +202,25 @@ class ActivityRepository:
             .returning(records)
         )
         row = result.mappings().one_or_none()
-        return self._from_row(row) if row is not None else None
+        if row is None:
+            return None
+        record = self._from_row(row)
+        await refresh_activity_metrics(
+            self._connection, owner_id, record.entry.template_id
+        )
+        return record
+
+    async def _lock_record_source(self, owner_id: str, record_id: UUID) -> bool:
+        result = await self._connection.execute(
+            select(records.c.template_id).where(
+                self._owned_active_record(owner_id, record_id)
+            )
+        )
+        template_id: UUID | None = result.scalar_one_or_none()
+        if template_id is None:
+            return False
+        await lock_activity_source(self._connection, owner_id, template_id)
+        return True
 
     @staticmethod
     def _owned_active_record(owner_id: str, record_id: UUID) -> ColumnElement[bool]:

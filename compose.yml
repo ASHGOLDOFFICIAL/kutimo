@@ -13,6 +13,7 @@ services:
       RAJTIGO_ACTIVITY_TEMPLATES_PERMISSION: ${RAJTIGO_ACTIVITY_TEMPLATES_PERMISSION:-}
       RAJTIGO_CATEGORIES_PERMISSION: ${RAJTIGO_CATEGORIES_PERMISSION:-}
       RAJTIGO_HABIT_TEMPLATES_PERMISSION: ${RAJTIGO_HABIT_TEMPLATES_PERMISSION:-}
+      RAJTIGO_METRIC_DEFINITIONS_PERMISSION: ${RAJTIGO_METRIC_DEFINITIONS_PERMISSION}
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
       DATABASE_NAME: ${POSTGRES_DB:?Required}
@@ -20,6 +21,24 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Required}
     ports:
       - "${KUTIMO_HOST_BIND:?Required}:${KUTIMO_HOST_PORT:?Required}:${KUTIMO_PORT:?Required}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  metric-publisher:
+    profiles: ["rewards"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "kutimo.metrics.worker"]
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${POSTGRES_DB:?Required}
+      DATABASE_USER: ${POSTGRES_USER:?Required}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      PREMIO_RABBITMQ_URL: ${PREMIO_RABBITMQ_URL}
+      PREMIO_EXCHANGE: ${PREMIO_EXCHANGE}
     depends_on:
       postgres:
         condition: service_healthy

@@ -27,3 +27,14 @@ rootless Podman API socket running before invoking the checks.
 uv sync --locked
 just check
 ```
+
+## Demo catalogue
+
+Create starter learning, nutrition, and sports categories plus activity and
+habit templates with an administrator token:
+
+```sh
+nix develop --command uv run --locked python tools/seed_demo_catalogue.py
+```
+
+The script prompts for the token and uses the configured Rajtigo permissions.

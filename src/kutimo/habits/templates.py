@@ -119,7 +119,16 @@ class HabitTemplateRepository:
             raise ValueError(
                 "Publish the referenced activity template before the habit template"
             )
-        draft.details.rule.validate_activity_fields(activity.details.fields)
+        rule = draft.details.rule.bind_activity_units(activity.details.fields)
+        await self._connection.execute(
+            update(_versions)
+            .where(
+                _versions.c.template_id == template_id,
+                _versions.c.version == version,
+                _versions.c.status == TemplateStatus.DRAFT,
+            )
+            .values(rule=_rule_adapter.dump_python(rule, mode="json"))
+        )
         await self._connection.execute(
             update(_versions)
             .where(

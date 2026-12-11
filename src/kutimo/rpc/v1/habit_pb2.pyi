@@ -144,10 +144,13 @@ class Habit(_message.Message):
     GOAL_PARAMETERS_FIELD_NUMBER: _builtins.int
     CREATE_TIME_FIELD_NUMBER: _builtins.int
     DEACTIVATE_TIME_FIELD_NUMBER: _builtins.int
+    TIME_ZONE_FIELD_NUMBER: _builtins.int
     name: _builtins.str
     habit_template: _builtins.str
     template_version: _builtins.int
     display_name: _builtins.str
+    time_zone: _builtins.str
+    """IANA time zone used to define this habit's calendar periods. Defaults to UTC."""
     @_builtins.property
     def goal_parameters(self) -> _containers.ScalarMap[_builtins.str, _builtins.str]:
         """Exact decimal goal values. Omitted keys use the template defaults."""
@@ -166,14 +169,61 @@ class Habit(_message.Message):
         goal_parameters: _abc.Mapping[_builtins.str, _builtins.str] | None = ...,
         create_time: _timestamp_pb2.Timestamp | None = ...,
         deactivate_time: _timestamp_pb2.Timestamp | None = ...,
+        time_zone: _builtins.str = ...,
     ) -> None: ...
     _HasFieldArgType: _TypeAlias = _typing.Literal["create_time", b"create_time", "deactivate_time", b"deactivate_time"]  # noqa: Y015
     def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
-    _ClearFieldArgType: _TypeAlias = _typing.Literal["create_time", b"create_time", "deactivate_time", b"deactivate_time", "display_name", b"display_name", "goal_parameters", b"goal_parameters", "habit_template", b"habit_template", "name", b"name", "template_version", b"template_version"]  # noqa: Y015
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["create_time", b"create_time", "deactivate_time", b"deactivate_time", "display_name", b"display_name", "goal_parameters", b"goal_parameters", "habit_template", b"habit_template", "name", b"name", "template_version", b"template_version", "time_zone", b"time_zone"]  # noqa: Y015
     def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
     def WhichOneof(self, oneof_group: _Never) -> None: ...
 
 Global___Habit: _TypeAlias = Habit  # noqa: Y015
+
+@_typing.final
+class EvaluateHabitResponse(_message.Message):
+    DESCRIPTOR: _descriptor.Descriptor
+
+    NAME_FIELD_NUMBER: _builtins.int
+    PERIOD_START_FIELD_NUMBER: _builtins.int
+    PERIOD_END_FIELD_NUMBER: _builtins.int
+    TOTAL_FIELD_NUMBER: _builtins.int
+    GOAL_MET_FIELD_NUMBER: _builtins.int
+    PERIOD_CLOSED_FIELD_NUMBER: _builtins.int
+    MATCHED_RECORDS_FIELD_NUMBER: _builtins.int
+    MISSING_MEASUREMENTS_FIELD_NUMBER: _builtins.int
+    CURRENT_STREAK_FIELD_NUMBER: _builtins.int
+    name: _builtins.str
+    total: _builtins.str
+    """Exact decimal aggregate for this period."""
+    goal_met: _builtins.bool
+    period_closed: _builtins.bool
+    matched_records: _builtins.int
+    missing_measurements: _builtins.int
+    current_streak: _builtins.int
+    @_builtins.property
+    def period_start(self) -> _timestamp_pb2.Timestamp: ...
+    @_builtins.property
+    def period_end(self) -> _timestamp_pb2.Timestamp: ...
+    def __init__(
+        self,
+        *,
+        name: _builtins.str = ...,
+        period_start: _timestamp_pb2.Timestamp | None = ...,
+        period_end: _timestamp_pb2.Timestamp | None = ...,
+        total: _builtins.str = ...,
+        goal_met: _builtins.bool = ...,
+        period_closed: _builtins.bool = ...,
+        matched_records: _builtins.int = ...,
+        missing_measurements: _builtins.int = ...,
+        current_streak: _builtins.int = ...,
+    ) -> None: ...
+    _HasFieldArgType: _TypeAlias = _typing.Literal["period_end", b"period_end", "period_start", b"period_start"]  # noqa: Y015
+    def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["current_streak", b"current_streak", "goal_met", b"goal_met", "matched_records", b"matched_records", "missing_measurements", b"missing_measurements", "name", b"name", "period_closed", b"period_closed", "period_end", b"period_end", "period_start", b"period_start", "total", b"total"]  # noqa: Y015
+    def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
+    def WhichOneof(self, oneof_group: _Never) -> None: ...
+
+Global___EvaluateHabitResponse: _TypeAlias = EvaluateHabitResponse  # noqa: Y015
 
 @_typing.final
 class ListHabitTemplatesRequest(_message.Message):
@@ -329,6 +379,31 @@ class GetHabitRequest(_message.Message):
     def WhichOneof(self, oneof_group: _Never) -> None: ...
 
 Global___GetHabitRequest: _TypeAlias = GetHabitRequest  # noqa: Y015
+
+@_typing.final
+class EvaluateHabitRequest(_message.Message):
+    DESCRIPTOR: _descriptor.Descriptor
+
+    NAME_FIELD_NUMBER: _builtins.int
+    AS_OF_FIELD_NUMBER: _builtins.int
+    name: _builtins.str
+    @_builtins.property
+    def as_of(self) -> _timestamp_pb2.Timestamp:
+        """Defaults to the current time. The containing period is evaluated."""
+
+    def __init__(
+        self,
+        *,
+        name: _builtins.str = ...,
+        as_of: _timestamp_pb2.Timestamp | None = ...,
+    ) -> None: ...
+    _HasFieldArgType: _TypeAlias = _typing.Literal["as_of", b"as_of"]  # noqa: Y015
+    def HasField(self, field_name: _HasFieldArgType) -> _builtins.bool: ...
+    _ClearFieldArgType: _TypeAlias = _typing.Literal["as_of", b"as_of", "name", b"name"]  # noqa: Y015
+    def ClearField(self, field_name: _ClearFieldArgType) -> None: ...
+    def WhichOneof(self, oneof_group: _Never) -> None: ...
+
+Global___EvaluateHabitRequest: _TypeAlias = EvaluateHabitRequest  # noqa: Y015
 
 @_typing.final
 class UpdateHabitRequest(_message.Message):

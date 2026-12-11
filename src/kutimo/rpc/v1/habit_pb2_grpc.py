@@ -69,6 +69,11 @@ class HabitServiceStub:
                 request_serializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.DeactivateHabitRequest.SerializeToString,
                 response_deserializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.Habit.FromString,
                 _registered_method=True)
+        self.EvaluateHabit = channel.unary_unary(
+                '/aulune.kutimo.v1.HabitService/EvaluateHabit',
+                request_serializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitRequest.SerializeToString,
+                response_deserializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitResponse.FromString,
+                _registered_method=True)
 
 
 class HabitServiceServicer:
@@ -116,6 +121,12 @@ class HabitServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def EvaluateHabit(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_HabitServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -153,6 +164,11 @@ def add_HabitServiceServicer_to_server(servicer, server):
                     servicer.DeactivateHabit,
                     request_deserializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.DeactivateHabitRequest.FromString,
                     response_serializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.Habit.SerializeToString,
+            ),
+            'EvaluateHabit': grpc.unary_unary_rpc_method_handler(
+                    servicer.EvaluateHabit,
+                    request_deserializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitRequest.FromString,
+                    response_serializer=kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -344,6 +360,33 @@ class HabitService:
             '/aulune.kutimo.v1.HabitService/DeactivateHabit',
             kutimo_dot_rpc_dot_v1_dot_habit__pb2.DeactivateHabitRequest.SerializeToString,
             kutimo_dot_rpc_dot_v1_dot_habit__pb2.Habit.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def EvaluateHabit(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/aulune.kutimo.v1.HabitService/EvaluateHabit',
+            kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitRequest.SerializeToString,
+            kutimo_dot_rpc_dot_v1_dot_habit__pb2.EvaluateHabitResponse.FromString,
             options,
             channel_credentials,
             insecure,

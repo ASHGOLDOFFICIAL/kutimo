@@ -38,6 +38,7 @@ class HabitServiceStub:
     GetHabit: _grpc.UnaryUnaryMultiCallable[_habit_pb2.GetHabitRequest, _habit_pb2.Habit]
     UpdateHabit: _grpc.UnaryUnaryMultiCallable[_habit_pb2.UpdateHabitRequest, _habit_pb2.Habit]
     DeactivateHabit: _grpc.UnaryUnaryMultiCallable[_habit_pb2.DeactivateHabitRequest, _habit_pb2.Habit]
+    EvaluateHabit: _grpc.UnaryUnaryMultiCallable[_habit_pb2.EvaluateHabitRequest, _habit_pb2.EvaluateHabitResponse]
 
 @_typing.type_check_only
 class HabitServiceAsyncStub(HabitServiceStub):
@@ -49,6 +50,7 @@ class HabitServiceAsyncStub(HabitServiceStub):
     GetHabit: _aio.UnaryUnaryMultiCallable[_habit_pb2.GetHabitRequest, _habit_pb2.Habit]  # type: ignore[assignment]
     UpdateHabit: _aio.UnaryUnaryMultiCallable[_habit_pb2.UpdateHabitRequest, _habit_pb2.Habit]  # type: ignore[assignment]
     DeactivateHabit: _aio.UnaryUnaryMultiCallable[_habit_pb2.DeactivateHabitRequest, _habit_pb2.Habit]  # type: ignore[assignment]
+    EvaluateHabit: _aio.UnaryUnaryMultiCallable[_habit_pb2.EvaluateHabitRequest, _habit_pb2.EvaluateHabitResponse]  # type: ignore[assignment]
 
 class HabitServiceServicer(metaclass=_abc_1.ABCMeta):
     @_abc_1.abstractmethod
@@ -99,6 +101,13 @@ class HabitServiceServicer(metaclass=_abc_1.ABCMeta):
         request: _habit_pb2.DeactivateHabitRequest,
         context: _ServicerContext,
     ) -> _typing.Union[_habit_pb2.Habit, _abc.Awaitable[_habit_pb2.Habit]]: ...
+
+    @_abc_1.abstractmethod
+    def EvaluateHabit(
+        self,
+        request: _habit_pb2.EvaluateHabitRequest,
+        context: _ServicerContext,
+    ) -> _typing.Union[_habit_pb2.EvaluateHabitResponse, _abc.Awaitable[_habit_pb2.EvaluateHabitResponse]]: ...
 
 def add_HabitServiceServicer_to_server(servicer: HabitServiceServicer, server: _typing.Union[_grpc.Server, _aio.Server]) -> None: ...
 

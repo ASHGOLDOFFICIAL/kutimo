@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from enum import StrEnum
 from typing import cast
@@ -106,6 +106,28 @@ class HabitRule:
                     raise ValueError("Goal units must match the activity field unit")
                 return
         raise ValueError("A sum must reference a numeric activity field")
+
+    def bind_activity_units(self, fields: ActivityFields) -> "HabitRule":
+        """Pin goal units to the numeric activity field when publishing."""
+        if self.aggregation == Aggregation.COUNT:
+            return self
+        for candidate in fields.fields:
+            if candidate.key == self.field_key and candidate.field_type in {
+                FieldType.INTEGER,
+                FieldType.FLOAT,
+            }:
+                self.validate_activity_fields(fields)
+                return replace(
+                    self,
+                    lower=replace(self.lower, unit=candidate.unit)
+                    if self.lower is not None
+                    else None,
+                    upper=replace(self.upper, unit=candidate.unit)
+                    if self.upper is not None
+                    else None,
+                )
+        self.validate_activity_fields(fields)
+        raise AssertionError("Activity field validation returned without a field")
 
     def configure(self, values: Mapping[str, Decimal]) -> dict[str, Decimal]:
         if values.keys() - {parameter.key for parameter in self.parameters}:

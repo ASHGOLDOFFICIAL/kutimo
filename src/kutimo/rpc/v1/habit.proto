@@ -32,6 +32,9 @@ service HabitService {
   rpc DeactivateHabit(DeactivateHabitRequest) returns (Habit) {
     option (google.api.method_signature) = "name";
   }
+  rpc EvaluateHabit(EvaluateHabitRequest) returns (EvaluateHabitResponse) {
+    option (google.api.method_signature) = "name";
+  }
 }
 
 service HabitTemplateAdminService {
@@ -108,6 +111,21 @@ message Habit {
   ];
   google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp deactivate_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // IANA time zone used to define this habit's calendar periods. Defaults to UTC.
+  string time_zone = 8 [(google.api.field_behavior) = OPTIONAL, (google.api.field_behavior) = IMMUTABLE];
+}
+
+message EvaluateHabitResponse {
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  google.protobuf.Timestamp period_start = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp period_end = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Exact decimal aggregate for this period.
+  string total = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool goal_met = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool period_closed = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 matched_records = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 missing_measurements = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 current_streak = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListHabitTemplatesRequest {
@@ -149,6 +167,15 @@ message GetHabitRequest {
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference).type = "kutimo.aulune/Habit"
   ];
+}
+
+message EvaluateHabitRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference).type = "kutimo.aulune/Habit"
+  ];
+  // Defaults to the current time. The containing period is evaluated.
+  google.protobuf.Timestamp as_of = 2 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message UpdateHabitRequest {

@@ -132,6 +132,14 @@ class ActivityTemplateRepository:
     ) -> ActivityTemplateVersion | None:
         return await self._get(template_id, versions.c.version == version)
 
+    async def list_versions(self, template_id: UUID) -> list[ActivityTemplateVersion]:
+        result = await self._connection.execute(
+            select(versions)
+            .where(versions.c.template_id == template_id)
+            .order_by(versions.c.version)
+        )
+        return [self._from_row(row) for row in result.mappings()]
+
     async def get_for_update(
         self, template_id: UUID, version: int
     ) -> ActivityTemplateVersion | None:

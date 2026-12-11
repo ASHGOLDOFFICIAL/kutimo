@@ -1,6 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -9,10 +9,11 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from grpc import StatusCode
 from grpc.aio import AioRpcError, insecure_channel
 from httpx import AsyncClient, MockTransport, Request, Response
-from sqlalchemy import URL
+from sqlalchemy import URL, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from kutimo.activities.fields import ActivityField, ActivityFields, FieldType
+from kutimo.activities.records import ActivityEntry, ActivityRepository
 from kutimo.activities.templates import (
     ActivityTemplateDetails,
     ActivityTemplateRepository,
@@ -158,6 +159,36 @@ async def test_published_count_and_sum_templates_create_private_versioned_habits
             habit_request.habit.template_version = count.version
             habit_request.habit.display_name = "My reading sessions"
             counted = await client.CreateHabit(habit_request, metadata=owner, timeout=3)
+            # Given: three records satisfy one closed weekly period.
+            this_monday = (now - timedelta(days=now.weekday())).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            )
+            previous_monday = this_monday - timedelta(days=7)
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("UPDATE habits SET created_at = :created_at WHERE id = :id"),
+                    {
+                        "created_at": previous_monday - timedelta(days=7),
+                        "id": UUID(counted.name.removeprefix("habits/")),
+                    },
+                )
+                activities = ActivityRepository(connection)
+                for day in range(3):
+                    await activities.create(
+                        owner_id,
+                        ActivityEntry(
+                            activity.template_id,
+                            activity.version,
+                            previous_monday + timedelta(days=day, hours=12),
+                            {"minutes": 20.0},
+                        ),
+                    )
+            # When: progress and streak are evaluated for the current period.
+            progress = await client.EvaluateHabit(
+                pb.EvaluateHabitRequest(name=counted.name),
+                metadata=owner,
+                timeout=3,
+            )
             habit_request.habit.habit_template = total.name
             habit_request.habit.display_name = "My reading time"
             habit_request.habit.goal_parameters["target"] = "42.5"
@@ -195,11 +226,17 @@ async def test_published_count_and_sum_templates_create_private_versioned_habits
             total.name,
         }
         assert private.value.code() == StatusCode.NOT_FOUND
-        assert pinned == counted
+        assert pinned.name == counted.name
+        assert pinned.template_version == counted.template_version
         assert counted.goal_parameters["target"] == "3"
+        # Then: the open period is empty, with one completed closed week in its streak.
+        assert progress.total == "0"
+        assert not progress.period_closed
+        assert progress.current_streak == 1
+        assert counted.time_zone == "UTC"
         assert measured.goal_parameters["target"] == "42.5"
         assert deactivated.HasField("deactivate_time")
-        assert list(active.habits) == [counted]
+        assert [habit.name for habit in active.habits] == [counted.name]
         assert checks == 8
     finally:
         await engine.dispose()

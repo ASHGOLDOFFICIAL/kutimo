@@ -41,6 +41,10 @@ class RpcContext:
         self._verifier = verifier
         self._rajtigo = rajtigo
 
+    @property
+    def engine(self) -> AsyncEngine | None:
+        return self._engine
+
     @asynccontextmanager
     async def request[Request, Response](
         self,

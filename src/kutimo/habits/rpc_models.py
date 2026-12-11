@@ -135,6 +135,7 @@ def habit_message(habit: Habit, *, into: pb.Habit | None = None) -> pb.Habit:
     message.goal_parameters.update(
         {key: str(value) for key, value in habit.goal_parameters.items()}
     )
+    message.time_zone = habit.time_zone
     message.create_time.FromDatetime(habit.created_at)
     if habit.deactivated_at is not None:
         message.deactivate_time.FromDatetime(habit.deactivated_at)

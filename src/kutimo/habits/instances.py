@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import TypeAdapter
 from sqlalchemy import (
@@ -34,6 +35,7 @@ _habits = Table(
     Column("template_version", Integer, nullable=False),
     Column("display_name", Text, nullable=False),
     Column("goal_parameters", JSONB, nullable=False),
+    Column("time_zone", Text, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("deactivated_at", DateTime(timezone=True)),
 )
@@ -52,6 +54,7 @@ class Habit:
     template_version: int
     display_name: str
     goal_parameters: Mapping[str, Decimal]
+    time_zone: str
     created_at: datetime
     deactivated_at: datetime | None
 
@@ -67,10 +70,12 @@ class HabitRepository:
         template_version: int,
         display_name: str,
         goal_parameters: Mapping[str, Decimal],
+        time_zone: str = "UTC",
     ) -> Habit:
         if not owner_id.strip():
             raise ValueError("Habit owner is required")
         _validate_name(display_name)
+        _validate_time_zone(time_zone)
         template = await HabitTemplateRepository(
             self._connection
         ).get_published_for_instantiation(template_id, template_version)
@@ -86,6 +91,7 @@ class HabitRepository:
                 template_version=template_version,
                 display_name=display_name,
                 goal_parameters={key: str(value) for key, value in configured.items()},
+                time_zone=time_zone,
             )
             .returning(_habits)
         )
@@ -151,6 +157,15 @@ def _validate_name(display_name: str) -> None:
         raise ValueError("A habit display name is required")
 
 
+def _validate_time_zone(time_zone: str) -> None:
+    if not time_zone.strip():
+        raise ValueError("A habit time zone is required")
+    try:
+        ZoneInfo(time_zone)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ValueError("Habit time zone must be a valid IANA time zone") from None
+
+
 def _from_row(row: RowMapping) -> Habit:
     return Habit(
         row["id"],
@@ -159,6 +174,7 @@ def _from_row(row: RowMapping) -> Habit:
         row["template_version"],
         row["display_name"],
         _goal_adapter.validate_python(row["goal_parameters"]),
+        row["time_zone"],
         row["created_at"],
         row["deactivated_at"],
     )
